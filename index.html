@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurnearAPP — Grand Bourg</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        :root {
+            --black:   #080808;
+            --accent:  #c8f03d;
+            --accent2: #d4f54a;
+            --accent-dim: #a8cc2a;
+            --accent-glow: rgba(200,240,61,0.22);
+            --accent-glow-strong: rgba(200,240,61,0.42);
+            --green:   #2dcc6f;
+            --green-glow: rgba(45,204,111,0.22);
+            --red:     #e03b3b;
+            --red-glow: rgba(224,59,59,0.2);
+            --card:    #101012;
+            --card2:   #0d0d0f;
+            --border:  #252530;
+            --border2: #353545;
+            --tp:  #f0ebe6;   /* text primary  */
+            --ts:  #aeaaa6;   /* text secondary */
+            --tm:  #66625f;   /* text muted    */
+            --pending-bg: #1c1408; --pending-border: #7a3e10;
+            --confirmed-bg: #071510; --confirmed-border: #155a28;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+
+        body {
+            font-family: 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--black); color: var(--tp);
+            min-height: 100vh; overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Ambient background */
+        body::after {
+            content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+            background:
+                radial-gradient(ellipse 70% 45% at 15% -5%, rgba(200,240,61,0.05) 0%, transparent 60%),
+                radial-gradient(ellipse 55% 40% at 85% 105%, rgba(45,204,111,0.04) 0%, transparent 55%);
+        }
+        /* Noise */
+        body::before {
+            content:''; position:fixed; inset:0; pointer-events:none; z-index:1001; opacity:0.3;
+            background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        .wrap { max-width:900px; margin:0 auto; padding:20px 16px 64px; position:relative; z-index:1; }
+
+        /* ── KEYFRAMES ─────────────────── */
+        @keyframes fadeUp    { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes fadeDown  { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes scaleIn   { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+        @keyframes bounceIn  { 0%{transform:scale(0.3);opacity:0} 55%{transform:scale(1.2)} 75%{transform:scale(0.93)} 100%{transform:scale(1);opacity:1} }
+        @keyframes glowPulse { 0%,100%{box-shadow:0 0 18px var(--accent-glow)} 50%{box-shadow:0 0 38px var(--accent-glow-strong),0 0 0 1px var(--accent)} }
+        @keyframes barGrow   { from{width:0} to{width:100%} }
+        @keyframes overlayIn { from{opacity:0} to{opacity:1} }
+        @keyframes logoFloat { 0%,100%{transform:translateY(0) rotate(0deg)} 50%{transform:translateY(-3px) rotate(-4deg)} }
+        @keyframes shimmerBtn { 0%{background-position:-200% center} 100%{background-position:200% center} }
+        @keyframes checkPop  { 0%{transform:scale(0) rotate(-20deg)} 70%{transform:scale(1.2) rotate(4deg)} 100%{transform:scale(1) rotate(0deg)} }
+        @keyframes slideRight { from{opacity:0;transform:translateX(-14px)} to{opacity:1;transform:translateX(0)} }
+
+        /* ── TOP BAR ───────────────────── */
+        .topbar {
+            display:flex; align-items:center; justify-content:space-between;
+            margin-bottom:24px; padding:14px 18px;
+            background:rgba(13,13,15,0.8);
+            border:1px solid var(--border);
+            border-radius:18px;
+            backdrop-filter:blur(24px);
+            box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 32px rgba(0,0,0,0.4);
+            animation: fadeDown 0.5s cubic-bezier(.22,.68,0,1.2) both;
+        }
+        .logo { display:flex; align-items:center; gap:12px; cursor:default; }
+        .logo-icon {
+            width:40px; height:40px; background:var(--accent); border-radius:11px;
+            display:flex; align-items:center; justify-content:center;
+            transition: transform 0.4s cubic-bezier(.22,.68,0,1.4), box-shadow 0.3s;
+        }
+        .logo:hover .logo-icon { transform:rotate(-8deg) scale(1.1); box-shadow:0 0 28px var(--accent-glow-strong); animation: logoFloat 2s ease-in-out infinite; }
+        .logo-words { display:flex; flex-direction:column; }
+        .logo-name { font-size:18px; font-weight:900; letter-spacing:-0.05em; line-height:1; }
+        .logo-name span:first-child { color:var(--tp); }
+        .logo-name span:last-child  { color:var(--accent); }
+        .logo-sub { font-size:10px; color:var(--tm); letter-spacing:0.08em; text-transform:uppercase; font-weight:600; margin-top:3px; }
+
+        /* ── BUTTONS ───────────────────── */
+        .btn {
+            border:none; cursor:pointer;
+            font-family:'Figtree',sans-serif; font-weight:700;
+            display:inline-flex; align-items:center; gap:8px; white-space:nowrap;
+            letter-spacing:-0.02em; position:relative; overflow:hidden;
+            transition:
+                transform 0.18s cubic-bezier(.22,.68,0,1.4),
+                box-shadow 0.2s ease,
+                background-color 0.15s ease,
+                opacity 0.15s;
+        }
+        /* shine sweep on hover */
+        .btn::before {
+            content:''; position:absolute; inset:0;
+            background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.15) 50%, transparent 65%);
+            background-size:200% 100%; background-position:200% center;
+            transition:background-position 0.5s ease; opacity:0;
+        }
+        .btn:hover::before { background-position:-200% center; opacity:1; }
+        /* press ripple */
+        .btn::after {
+            content:''; position:absolute; inset:0;
+            background:radial-gradient(circle at center, rgba(255,255,255,0.18) 0%, transparent 70%);
+            opacity:0; transition:opacity 0.25s;
+        }
+        .btn:active::after { opacity:1; }
+        .btn:active { transform:scale(0.95) !important; }
+        .btn:disabled { opacity:0.3; cursor:not-allowed; transform:none !important; pointer-events:none; }
+
+        .btn-primary {
+            background:var(--accent); color:#080808;
+            padding:17px 28px; border-radius:14px; font-size:16px; font-weight:800;
+            width:100%; justify-content:center;
+            box-shadow:0 4px 24px var(--accent-glow), 0 1px 0 rgba(255,255,255,0.3) inset;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background:var(--accent2);
+            transform:translateY(-2px);
+            box-shadow:0 10px 36px var(--accent-glow-strong), 0 1px 0 rgba(255,255,255,0.3) inset;
+        }
+
+        .btn-ghost {
+            background:rgba(255,255,255,0.05); color:var(--ts);
+            padding:9px 16px; border-radius:10px; font-size:13px; font-weight:600;
+            border:1px solid var(--border);
+        }
+        .btn-ghost:hover { color:var(--tp); background:rgba(255,255,255,0.1); border-color:var(--border2); transform:translateY(-1px); }
+
+        .btn-admin {
+            background:rgba(255,255,255,0.06); color:var(--tp);
+            padding:10px 18px; border-radius:11px; font-size:13px; font-weight:700;
+            border:1px solid var(--border);
+        }
+        .btn-admin:hover { background:rgba(255,255,255,0.11); border-color:var(--border2); transform:translateY(-1px); }
+
+        .btn-wapp {
+            background:#25d366; color:#fff;
+            padding:12px 18px; border-radius:11px; font-size:14px; font-weight:800; flex:1;
+            box-shadow:0 4px 18px rgba(37,211,102,0.28);
+        }
+        .btn-wapp:hover { background:#2be872; transform:translateY(-2px); box-shadow:0 10px 28px rgba(37,211,102,0.45); }
+
+        .btn-view {
+            background:rgba(255,255,255,0.07); color:var(--tp);
+            padding:12px 18px; border-radius:11px; font-size:14px; font-weight:700; flex:1;
+            border:1px solid var(--border);
+        }
+        .btn-view:hover { background:rgba(255,255,255,0.13); transform:translateY(-1px); }
+
+        /* ── CARD ──────────────────────── */
+        .card {
+            background:var(--card); border:1px solid var(--border); border-radius:22px; padding:28px;
+            box-shadow:0 1px 0 rgba(255,255,255,0.04) inset, 0 28px 56px rgba(0,0,0,0.5);
+            animation:scaleIn 0.42s cubic-bezier(.22,.68,0,1.2) both;
+        }
+
+        /* ── PROGRESS ──────────────────── */
+        .progress { display:flex; gap:6px; margin-bottom:30px; }
+        .prog-seg { flex:1; height:3px; border-radius:3px; background:var(--border); overflow:hidden; position:relative; }
+        .prog-seg.done { background:var(--accent); }
+        .prog-seg.active::after {
+            content:''; position:absolute; inset:0; background:var(--accent);
+            animation:barGrow 0.45s cubic-bezier(.22,.68,0,1.2) forwards;
+        }
+
+        /* ── STEP HEADERS ──────────────── */
+        .sh { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:26px; gap:12px; }
+        .sh-title { font-size:28px; font-weight:900; color:var(--tp); letter-spacing:-0.048em; line-height:1.05; margin-bottom:4px; animation:slideRight 0.4s cubic-bezier(.22,.68,0,1.2) both; }
+        .sh-sub   { font-size:14px; color:var(--ts); font-weight:400; animation:fadeUp 0.4s 0.05s cubic-bezier(.22,.68,0,1.2) both; }
+
+        /* ── TYPE CARDS ────────────────── */
+        .type-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; }
+        .type-card {
+            background:var(--card2); border:1.5px solid var(--border);
+            border-radius:18px; padding:22px; cursor:pointer; text-align:left; width:100%;
+            transition:border-color 0.2s, background 0.2s,
+                        transform 0.22s cubic-bezier(.22,.68,0,1.4),
+                        box-shadow 0.22s;
+        }
+        .type-card:nth-child(1) { animation:fadeUp 0.4s 0.06s cubic-bezier(.22,.68,0,1.2) both; }
+        .type-card:nth-child(2) { animation:fadeUp 0.4s 0.13s cubic-bezier(.22,.68,0,1.2) both; }
+        .type-card:hover { border-color:var(--border2); transform:translateY(-4px); box-shadow:0 16px 40px rgba(0,0,0,0.45); }
+        .type-card.active {
+            border-color:var(--accent);
+            background:rgba(200,240,61,0.07);
+            animation:glowPulse 2.8s ease-in-out infinite !important;
+        }
+        .type-badge {
+            display:inline-block; padding:4px 11px; border-radius:20px;
+            font-size:10px; font-weight:800; letter-spacing:0.07em; text-transform:uppercase; margin-bottom:16px;
+        }
+        .type-name  { font-size:22px; font-weight:900; color:var(--tp); letter-spacing:-0.05em; margin-bottom:4px; }
+        .type-dur   { font-size:13px; color:var(--ts); margin-bottom:14px; font-weight:500; }
+        .type-price { font-size:26px; font-weight:900; color:var(--accent); letter-spacing:-0.05em; }
+        .type-chk {
+            float:right; width:24px; height:24px; background:var(--accent);
+            border-radius:50%; display:flex; align-items:center; justify-content:center;
+            color:#080808; font-size:13px; font-weight:900;
+            animation:checkPop 0.4s cubic-bezier(.22,.68,0,1.4) both;
+            box-shadow:0 0 16px var(--accent-glow-strong);
+        }
+
+        /* ── DATE CAROUSEL ─────────────── */
+        .date-scroll { display:flex; gap:10px; overflow-x:auto; padding:8px 4px 14px; scrollbar-width:none; scroll-behavior:smooth; }
+        .date-scroll::-webkit-scrollbar { display:none; }
+        .date-pill {
+            flex-shrink:0; width:70px; padding:14px 8px;
+            background:var(--card2); border:1.5px solid var(--border);
+            border-radius:15px; cursor:pointer; text-align:center;
+            transition:border-color 0.18s, background 0.18s,
+                        transform 0.22s cubic-bezier(.22,.68,0,1.4), box-shadow 0.22s;
+        }
+        .date-pill:hover { border-color:var(--border2); transform:translateY(-4px) scale(1.05); box-shadow:0 10px 24px rgba(0,0,0,0.4); }
+        .date-pill.active {
+            background:var(--accent); border-color:var(--accent);
+            transform:scale(1.07);
+            box-shadow:0 8px 28px var(--accent-glow-strong);
+        }
+        .dp-day { font-size:10px; font-weight:800; letter-spacing:0.07em; color:var(--tm); margin-bottom:8px; text-transform:uppercase; }
+        .date-pill.active .dp-day { color:rgba(0,0,0,0.6); }
+        .dp-num { font-size:25px; font-weight:900; color:var(--tp); margin-bottom:3px; letter-spacing:-0.04em; }
+        .date-pill.active .dp-num { color:#080808; }
+        .dp-mon { font-size:10px; color:var(--ts); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
+        .date-pill.active .dp-mon { color:rgba(0,0,0,0.55); }
+
+        /* ── SLOT GRID ─────────────────── */
+        .slot-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px; }
+        @media(min-width:600px) { .slot-grid { grid-template-columns:repeat(4,1fr); } }
+        .slot-btn {
+            background:var(--card2); border:1.5px solid var(--border);
+            border-radius:15px; padding:16px 8px; cursor:pointer; text-align:center; width:100%;
+            transition:border-color 0.18s, background 0.18s,
+                        transform 0.22s cubic-bezier(.22,.68,0,1.4), box-shadow 0.22s;
+        }
+        .slot-btn:hover:not(.taken) { border-color:var(--border2); transform:translateY(-3px) scale(1.04); box-shadow:0 10px 28px rgba(0,0,0,0.45); }
+        .slot-btn.active {
+            background:rgba(200,240,61,0.09); border-color:var(--accent);
+            box-shadow:0 0 0 1px var(--accent), 0 8px 24px var(--accent-glow);
+            transform:scale(1.05);
+        }
+        .slot-btn.taken { background:rgba(224,59,59,0.07); border-color:rgba(224,59,59,0.3); cursor:not-allowed; opacity:0.62; }
+        .sl-time  { font-size:18px; font-weight:900; color:var(--tp); letter-spacing:-0.04em; }
+        .slot-btn.active .sl-time { color:var(--accent); }
+        .slot-btn.taken  .sl-time { color:#d06060; }
+        .sl-range { font-size:11px; color:var(--ts); margin-top:5px; font-weight:600; }
+        .slot-btn.active .sl-range { color:rgba(200,240,61,0.65); }
+        .slot-btn.taken  .sl-range { color:rgba(208,96,96,0.65); }
+        .sl-tag   { font-size:10px; color:#d06060; margin-top:4px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; }
+
+        /* ── SUMMARY BOX ───────────────── */
+        .sum-box {
+            background:rgba(200,240,61,0.07); border:1px solid rgba(200,240,61,0.22);
+            border-radius:14px; padding:18px 22px;
+            display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;
+            animation:scaleIn 0.35s cubic-bezier(.22,.68,0,1.2) both;
+        }
+        .sum-lbl { font-size:11px; color:rgba(200,240,61,0.7); margin-bottom:4px; font-weight:800; letter-spacing:0.07em; text-transform:uppercase; }
+        .sum-val  { font-size:26px; font-weight:900; color:var(--tp); letter-spacing:-0.05em; }
+        .sum-accent { color:var(--accent); }
+
+        /* ── FORM ──────────────────────── */
+        .field { margin-bottom:16px; }
+        .field:nth-child(1) { animation:fadeUp 0.38s 0.05s cubic-bezier(.22,.68,0,1.2) both; }
+        .field:nth-child(2) { animation:fadeUp 0.38s 0.12s cubic-bezier(.22,.68,0,1.2) both; }
+        .field label { display:block; font-size:11px; font-weight:800; color:var(--tm); margin-bottom:8px; letter-spacing:0.08em; text-transform:uppercase; }
+        .field input {
+            width:100%; padding:15px 18px;
+            background:var(--card2); border:1.5px solid var(--border); border-radius:13px;
+            color:var(--tp); font-size:16px !important; font-family:'Figtree',sans-serif; font-weight:500;
+            outline:none; letter-spacing:-0.01em;
+            transition:border-color 0.2s, box-shadow 0.2s;
+        }
+        .field input:focus { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-glow); }
+        .field input::placeholder { color:var(--tm); }
+
+        /* ── PAYMENT BOX ───────────────── */
+        .pay-box {
+            background:rgba(45,204,111,0.05); border:1px solid rgba(45,204,111,0.2);
+            border-radius:18px; padding:22px; margin-bottom:20px;
+            animation:fadeUp 0.42s 0.1s cubic-bezier(.22,.68,0,1.2) both;
+        }
+        .pay-title { font-size:11px; font-weight:800; color:rgba(45,204,111,0.85); margin-bottom:10px; letter-spacing:0.09em; text-transform:uppercase; }
+        .alias-box {
+            background:rgba(0,0,0,0.3); border:1px solid rgba(45,204,111,0.18);
+            border-radius:12px; padding:16px; text-align:center; margin:12px 0;
+        }
+        .alias-lbl { font-size:10px; color:rgba(45,204,111,0.65); margin-bottom:6px; letter-spacing:0.12em; font-weight:800; text-transform:uppercase; }
+        .alias-val { font-size:19px; font-weight:900; color:#ffffff; letter-spacing:0.02em; }
+        .upload-zone {
+            border:2px dashed rgba(45,204,111,0.28); border-radius:13px; padding:26px;
+            text-align:center; cursor:pointer; display:block;
+            transition:border-color 0.2s, background 0.2s, transform 0.2s;
+        }
+        .upload-zone:hover { border-color:rgba(45,204,111,0.6); background:rgba(45,204,111,0.04); transform:scale(1.01); }
+        .upload-zone.ok  { border-color:var(--green); background:rgba(45,204,111,0.07); box-shadow:0 0 20px var(--green-glow); }
+        .up-icon { font-size:30px; margin-bottom:10px; }
+        .up-text { font-size:14px; color:rgba(45,204,111,0.9); font-weight:800; }
+        .up-sub  { font-size:12px; color:var(--ts); margin-top:5px; }
+
+        /* ── RES SUMMARY ───────────────── */
+        .res-sum { background:var(--card2); border:1px solid var(--border); border-radius:15px; padding:18px; margin-bottom:20px; }
+        .rr { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:12px; }
+        .rr span:first-child { color:var(--ts); font-weight:500; }
+        .rr span:last-child  { font-weight:700; color:var(--tp); }
+        .rr-total { display:flex; justify-content:space-between; align-items:center; padding-top:14px; border-top:1px solid var(--border); }
+        .rr-total span:first-child { font-weight:800; font-size:15px; color:var(--tp); }
+        .rr-total span:last-child  { font-size:24px; font-weight:900; color:var(--accent); letter-spacing:-0.05em; }
+
+        /* ── SUCCESS ───────────────────── */
+        .success { text-align:center; padding:44px 20px; }
+        .s-icon  { font-size:72px; display:block; margin-bottom:20px; animation:bounceIn 0.7s cubic-bezier(.22,.68,0,1.4) both; }
+        .s-title { font-size:34px; font-weight:900; color:var(--tp); letter-spacing:-0.05em; margin-bottom:8px; animation:fadeUp 0.4s 0.2s both; }
+        .s-sub   { color:var(--ts); font-size:15px; margin-bottom:32px; animation:fadeUp 0.4s 0.3s both; }
+        .s-detail { background:var(--card2); border:1px solid var(--border); border-radius:18px; padding:22px; text-align:left; margin-bottom:24px; animation:fadeUp 0.4s 0.4s both; }
+        .s-row { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:12px; }
+        .s-row:last-child { margin-bottom:0; }
+        .s-row span:first-child { color:var(--ts); font-weight:500; }
+        .s-row span:last-child  { font-weight:700; color:var(--tp); }
+
+        /* ── ADMIN ─────────────────────── */
+        .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px; }
+        .sc {
+            background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px;
+            transition:transform 0.22s, box-shadow 0.22s;
+        }
+        .sc:nth-child(1) { animation:fadeUp 0.4s 0.04s cubic-bezier(.22,.68,0,1.2) both; }
+        .sc:nth-child(2) { animation:fadeUp 0.4s 0.1s  cubic-bezier(.22,.68,0,1.2) both; }
+        .sc:nth-child(3) { animation:fadeUp 0.4s 0.16s cubic-bezier(.22,.68,0,1.2) both; }
+        .sc:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(0,0,0,0.5); }
+        .sc-lbl { font-size:10px; color:var(--tm); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.1em; font-weight:800; }
+        .sc-num { font-size:42px; font-weight:900; color:var(--tp); letter-spacing:-0.06em; }
+
+        .res-grid { display:grid; gap:14px; }
+        @media(min-width:700px) { .res-grid { grid-template-columns:1fr 1fr; } }
+        .rc {
+            background:var(--card); border-radius:18px; padding:22px; border:1px solid var(--border);
+            transition:transform 0.22s, box-shadow 0.22s;
+            animation:fadeUp 0.4s cubic-bezier(.22,.68,0,1.2) both;
+        }
+        .rc:hover { transform:translateY(-3px); box-shadow:0 14px 36px rgba(0,0,0,0.5); }
+        .rc.pending   { border-color:var(--pending-border);   background:var(--pending-bg); }
+        .rc.confirmed { border-color:var(--confirmed-border); background:var(--confirmed-bg); }
+        .rc-hdr { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; }
+        .rc-name  { font-size:17px; font-weight:900; color:var(--tp); letter-spacing:-0.035em; }
+        .rc-phone { font-size:13px; color:var(--ts); margin-top:3px; font-weight:500; }
+        .spill { padding:5px 13px; border-radius:20px; font-size:10px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; }
+        .sp-pend  { background:rgba(122,62,16,0.4);  color:#ffbb66; border:1px solid rgba(122,62,16,0.7); }
+        .sp-conf  { background:rgba(21,90,40,0.4);   color:#66ffaa; border:1px solid rgba(21,90,40,0.8); }
+        .rc-info { background:rgba(0,0,0,0.22); border-radius:13px; padding:14px; margin-bottom:16px; }
+        .ir { display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:9px; }
+        .ir:last-child { margin-bottom:0; }
+        .ir span:first-child { color:var(--ts); font-weight:500; }
+        .ir span:last-child  { font-weight:700; color:var(--tp); }
+        .ir-total { padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); }
+        .rc-actions { display:flex; gap:8px; }
+
+        /* ── MODAL ─────────────────────── */
+        .modal-ov {
+            position:fixed; inset:0; background:rgba(0,0,0,0.88);
+            display:flex; align-items:center; justify-content:center;
+            z-index:999; padding:20px; backdrop-filter:blur(12px);
+            animation:overlayIn 0.2s ease;
+        }
+        .modal-in {
+            background:var(--card); border:1px solid var(--border);
+            border-radius:22px; padding:16px; max-width:480px; width:100%; position:relative;
+            animation:scaleIn 0.32s cubic-bezier(.22,.68,0,1.4) both;
+            box-shadow:0 40px 80px rgba(0,0,0,0.65);
+        }
+        .modal-x {
+            position:absolute; top:-14px; right:-14px;
+            width:34px; height:34px; background:var(--red); border-radius:50%;
+            border:none; cursor:pointer; color:#fff; font-size:16px;
+            display:flex; align-items:center; justify-content:center;
+            box-shadow:0 4px 16px var(--red-glow);
+            transition:transform 0.22s cubic-bezier(.22,.68,0,1.4), background 0.15s;
+        }
+        .modal-x:hover { transform:scale(1.15) rotate(10deg); background:#f04545; }
+
+        /* ── PIN ───────────────────────── */
+        .pin-wrap { max-width:340px; margin:60px auto; text-align:center; animation:scaleIn 0.45s cubic-bezier(.22,.68,0,1.2) both; }
+        .pin-icon  { font-size:52px; display:block; margin-bottom:18px; animation:bounceIn 0.6s 0.1s cubic-bezier(.22,.68,0,1.4) both; }
+        .pin-title { font-size:30px; font-weight:900; color:var(--tp); letter-spacing:-0.05em; margin-bottom:6px; }
+        .pin-sub   { font-size:15px; color:var(--ts); margin-bottom:32px; }
+        .pin-input {
+            width:100%; padding:18px; background:var(--card2); border:2px solid var(--border);
+            border-radius:16px; color:var(--tp); font-size:30px !important; text-align:center;
+            font-family:'Figtree',sans-serif; letter-spacing:0.35em; outline:none; margin-bottom:14px; font-weight:900;
+            transition:border-color 0.2s, box-shadow 0.2s;
+        }
+        .pin-input:focus { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-glow); }
+        .pin-err { color:#e06060; font-size:14px; margin-bottom:14px; font-weight:700; animation:fadeUp 0.3s both; }
+
+        /* ── MISC ──────────────────────── */
+        .empty { text-align:center; padding:70px 20px; color:var(--ts); animation:fadeUp 0.4s both; }
+        .empty-icon { font-size:52px; display:block; margin-bottom:16px; }
+        .scroll-hint { text-align:center; font-size:12px; color:var(--tm); margin-bottom:16px; display:none; font-weight:500; }
+        @media(max-width:600px) { .scroll-hint { display:block; } }
+        @media(max-width:500px) { .type-grid { grid-template-columns:1fr; } }
+        @supports (padding:max(0px)) {
+            body { padding-left:max(0px,env(safe-area-inset-left)); padding-right:max(0px,env(safe-area-inset-right)); }
+        }
+    </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef } = React;
+
+const CONFIG = {
+    CLASES_SLOTS: [
+        { time:"07:00",duration:60 },{ time:"08:00",duration:60 },
+        { time:"09:00",duration:60 },{ time:"10:00",duration:60 },
+        { time:"11:00",duration:60 }
+    ],
+    ALQUILER_SLOTS: [
+        { time:"07:00",duration:90 },{ time:"08:30",duration:90 },
+        { time:"10:00",duration:90 },{ time:"11:30",duration:90 },
+        { time:"13:00",duration:90 },{ time:"14:30",duration:90 },
+        { time:"16:00",duration:90 },{ time:"17:30",duration:90 },
+        { time:"19:00",duration:90 },{ time:"20:30",duration:90 },
+        { time:"22:00",duration:90 },{ time:"23:30",duration:90 }
+    ],
+    PRICES:{ clase:8000, alquiler:12000 },
+    ALIAS:"PADEL.GRAND.BOURG",
+    PIN:"1234"
+};
+
+const DAYS  = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+const MONS  = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const MONSL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+function genDates(n=14){
+    const out=[], s=new Date();
+    for(let i=0;i<n;i++){
+        const d=new Date(s); d.setDate(s.getDate()+i);
+        out.push({ date:d, dayName:DAYS[d.getDay()], dayNum:d.getDate(),
+            month:MONS[d.getMonth()], monthLong:MONSL[d.getMonth()],
+            fullDate:d.toISOString().split('T')[0] });
+    }
+    return out;
+}
+function ars(n){ return n.toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0}); }
+function endTime(t,dur){ const[h,m]=t.split(':').map(Number),tot=h*60+m+dur; return `${String(Math.floor(tot/60)%24).padStart(2,'0')}:${String(tot%60).padStart(2,'0')}`; }
+function loadR(){ try{const r=localStorage.getItem('turnear_r'); return r?JSON.parse(r):[];}catch{return[];} }
+function saveR(l){ try{localStorage.setItem('turnear_r',JSON.stringify(l));}catch{} }
+
+/* ─── ROOT ──────────────── */
+function App(){
+    const[view,setView]=useState('client');
+    const[reservations,setRes]=useState(loadR);
+    const[auth,setAuth]=useState(false);
+
+    const save=(fn)=>setRes(prev=>{
+        const next=typeof fn==='function'?fn(prev):fn;
+        saveR(next); return next;
+    });
+    const add =(r)=>save(p=>[...p,{...r,id:Date.now(),status:'pending',createdAt:new Date().toISOString()}]);
+    const confirm=(id)=>save(p=>p.map(r=>r.id===id?{...r,status:'confirmed'}:r));
+    const del=(id)=>{ if(window.confirm('¿Eliminar esta reserva?')) save(p=>p.filter(r=>r.id!==id)); };
+
+    if(view==='admin'){
+        if(!auth) return(
+            <div className="wrap">
+                <TopBar isAdmin onClient={()=>setView('client')} />
+                <PinScreen onOk={()=>setAuth(true)} onCancel={()=>setView('client')} />
+            </div>
+        );
+        return(
+            <div className="wrap">
+                <TopBar isAdmin onClient={()=>{setView('client');setAuth(false);}} />
+                <AdminView reservations={reservations} onConfirm={confirm} onDel={del} />
+            </div>
+        );
+    }
+    return(
+        <div className="wrap">
+            <TopBar onAdmin={()=>setView('admin')} />
+            <ClientView reservations={reservations} onSubmit={add} />
+        </div>
+    );
+}
+
+/* ─── TOP BAR ───────────── */
+function TopBar({isAdmin,onAdmin,onClient}){
+    return(
+        <div className="topbar">
+            <div className="logo">
+                <div className="logo-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="9" stroke="#080808" strokeWidth="2.5"/>
+                        <path d="M12 3v18M3 12h18" stroke="#080808" strokeWidth="2.5" strokeLinecap="round"/>
+                    </svg>
+                </div>
+                <div className="logo-words">
+                    <div className="logo-name"><span>Turnear</span><span>APP</span></div>
+                    <div className="logo-sub">Grand Bourg · Pádel</div>
+                </div>
+            </div>
+            {!isAdmin&&onAdmin&&(
+                <button className="btn btn-admin" onClick={onAdmin}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+                    Admin
+                </button>
+            )}
+            {isAdmin&&onClient&&(
+                <button className="btn btn-admin" onClick={onClient}>← Cliente</button>
+            )}
+        </div>
+    );
+}
+
+/* ─── PIN ───────────────── */
+function PinScreen({onOk,onCancel}){
+    const[pin,setPin]=useState('');
+    const[err,setErr]=useState('');
+    const go=(e)=>{ e.preventDefault(); if(pin===CONFIG.PIN) onOk(); else{setErr('PIN incorrecto');setPin('');} };
+    return(
+        <div className="pin-wrap">
+            <span className="pin-icon">🔒</span>
+            <div className="pin-title">Panel Admin</div>
+            <div className="pin-sub">Ingresá el PIN para continuar</div>
+            <form onSubmit={go}>
+                <input className="pin-input" type="password" placeholder="••••" maxLength={6}
+                    value={pin} onChange={e=>{setPin(e.target.value);setErr('');}} autoFocus inputMode="numeric" />
+                {err&&<div className="pin-err">{err}</div>}
+                <button type="submit" className="btn btn-primary" disabled={!pin}>Ingresar →</button>
+                <button type="button" className="btn btn-ghost" style={{width:'100%',marginTop:10,justifyContent:'center'}} onClick={onCancel}>
+                    Cancelar
+                </button>
+            </form>
+        </div>
+    );
+}
+
+/* ─── CLIENT VIEW ───────── */
+function ClientView({reservations,onSubmit}){
+    const[step,setStep]=useState(1);
+    const[type,setType]=useState('alquiler');
+    const[date,setDate]=useState(null);
+    const[slots,setSlots]=useState([]);
+    const[form,setForm]=useState({name:'',phone:'',receipt:null});
+    const[done,setDone]=useState(null);
+    const dates=genDates(14);
+    const slotList=type==='clase'?CONFIG.CLASES_SLOTS:CONFIG.ALQUILER_SLOTS;
+    const taken=date?reservations.filter(r=>r.date===date.fullDate&&r.type===type&&r.status!=='cancelled').flatMap(r=>r.slots):[];
+    const toggle=(sl)=>{ if(taken.includes(sl.time)) return; setSlots(p=>p.some(s=>s.time===sl.time)?p.filter(s=>s.time!==sl.time):[...p,sl]); };
+    const upload=(e)=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onloadend=()=>setForm(fm=>({...fm,receipt:r.result})); r.readAsDataURL(f); };
+    const submit=(e)=>{ e.preventDefault(); const res={date:date.fullDate,type,slots:slots.map(s=>s.time),customer:{name:form.name,phone:form.phone},receipt:form.receipt,totalAmount:CONFIG.PRICES[type]*slots.length}; onSubmit(res); setDone(res); setStep(5); };
+    const reset=()=>{ setStep(1);setDate(null);setSlots([]);setForm({name:'',phone:'',receipt:null});setDone(null); };
+
+    if(step===5&&done) return <SuccessStep res={done} onReset={reset}/>;
+
+    const activeIdx=step-1;
+    return(
+        <div className="card">
+            <div className="progress">
+                {[0,1,2,3].map(i=>(
+                    <div key={i} className={`prog-seg ${i<activeIdx?'done':i===activeIdx?'active':''}`} />
+                ))}
+            </div>
+            {step===1&&<Step1 type={type} setType={setType} onNext={()=>setStep(2)} />}
+            {step===2&&<Step2 dates={dates} sel={date} onSel={setDate} onBack={()=>setStep(1)} onNext={()=>setStep(3)} />}
+            {step===3&&date&&<Step3 date={date} type={type} list={slotList} selSlots={slots} taken={taken} onToggle={toggle} onBack={()=>setStep(2)} onNext={()=>setStep(4)} />}
+            {step===4&&<Step4 date={date} type={type} slots={slots} form={form} setForm={setForm} onUpload={upload} onBack={()=>setStep(3)} onSubmit={submit} />}
+        </div>
+    );
+}
+
+/* ─── STEP 1 ────────────── */
+function Step1({type,setType,onNext}){
+    return(
+        <div>
+            <div className="sh"><div><div className="sh-title">Tipo de turno</div><div className="sh-sub">Elegí la modalidad</div></div></div>
+            <div className="type-grid">
+                {[
+                    {k:'clase',   badge:'CLASE',  bg:'#151e35', fc:'#7bb5ff', name:'Clase',   dur:'1 hora · 07:00–12:00'},
+                    {k:'alquiler',badge:'CANCHA', bg:'#1a0e38', fc:'#c8a0ff', name:'Alquiler',dur:'1:30 hs · 07:00–01:00'}
+                ].map(o=>(
+                    <button key={o.k} className={`type-card ${type===o.k?'active':''}`} onClick={()=>setType(o.k)}>
+                        {type===o.k&&<div className="type-chk">✓</div>}
+                        <div className="type-badge" style={{background:o.bg,color:o.fc}}>{o.badge}</div>
+                        <div className="type-name">{o.name}</div>
+                        <div className="type-dur">{o.dur}</div>
+                        <div className="type-price">{ars(CONFIG.PRICES[o.k])}</div>
+                    </button>
+                ))}
+            </div>
+            <button className="btn btn-primary" onClick={onNext}>Continuar →</button>
+        </div>
+    );
+}
+
+/* ─── STEP 2 ────────────── */
+function Step2({dates,sel,onSel,onBack,onNext}){
+    return(
+        <div>
+            <div className="sh">
+                <div><div className="sh-title">Elegí la fecha</div><div className="sh-sub">Próximas 2 semanas</div></div>
+                <button className="btn btn-ghost" onClick={onBack}>← Volver</button>
+            </div>
+            <div className="date-scroll">
+                {dates.map((d,i)=>(
+                    <button key={i} className={`date-pill ${sel?.fullDate===d.fullDate?'active':''}`} onClick={()=>onSel(d)}>
+                        <div className="dp-day">{d.dayName}</div>
+                        <div className="dp-num">{d.dayNum}</div>
+                        <div className="dp-mon">{d.month}</div>
+                    </button>
+                ))}
+            </div>
+            <div className="scroll-hint">← deslizá para ver más →</div>
+            <button className="btn btn-primary" onClick={onNext} disabled={!sel}>Continuar →</button>
+        </div>
+    );
+}
+
+/* ─── STEP 3 ────────────── */
+function Step3({date,type,list,selSlots,taken,onToggle,onBack,onNext}){
+    const total=CONFIG.PRICES[type]*selSlots.length;
+    return(
+        <div>
+            <div className="sh">
+                <div>
+                    <div className="sh-title">Horarios</div>
+                    <div className="sh-sub" style={{textTransform:'capitalize'}}>{date.dayName} {date.dayNum} de {date.monthLong}</div>
+                </div>
+                <button className="btn btn-ghost" onClick={onBack}>← Volver</button>
+            </div>
+            <div style={{display:'flex',gap:16,marginBottom:16,fontSize:12,color:'var(--ts)',fontWeight:600}}>
+                <span style={{display:'flex',alignItems:'center',gap:6}}>
+                    <span style={{width:10,height:10,background:'var(--accent)',borderRadius:2,display:'inline-block'}}></span> Seleccionado
+                </span>
+                <span style={{display:'flex',alignItems:'center',gap:6}}>
+                    <span style={{width:10,height:10,background:'var(--red)',borderRadius:2,display:'inline-block',opacity:.7}}></span> Ocupado
+                </span>
+            </div>
+            <div className="slot-grid">
+                {list.map((sl,i)=>{
+                    const isTaken=taken.includes(sl.time);
+                    const isSel=selSlots.some(s=>s.time===sl.time);
+                    const end=endTime(sl.time,sl.duration);
+                    return(
+                        <button key={i} className={`slot-btn ${isSel?'active':''} ${isTaken?'taken':''}`}
+                            onClick={()=>onToggle(sl)} disabled={isTaken} style={{animationDelay:`${i*0.03}s`}}>
+                            <div className="sl-time">{sl.time}</div>
+                            <div className="sl-range">{sl.time} – {end}</div>
+                            {isTaken&&<div className="sl-tag">Ocupado</div>}
+                        </button>
+                    );
+                })}
+            </div>
+            {selSlots.length>0&&(
+                <div className="sum-box">
+                    <div><div className="sum-lbl">Turnos</div><div className="sum-val">{selSlots.length}</div></div>
+                    <div style={{textAlign:'right'}}>
+                        <div className="sum-lbl">Seña total</div>
+                        <div className="sum-val sum-accent">{ars(total)}</div>
+                    </div>
+                </div>
+            )}
+            <button className="btn btn-primary" onClick={onNext} disabled={selSlots.length===0}>Ir al pago →</button>
+        </div>
+    );
+}
+
+/* ─── STEP 4 ────────────── */
+function Step4({date,type,slots,form,setForm,onUpload,onBack,onSubmit}){
+    const total=CONFIG.PRICES[type]*slots.length;
+    const ok=form.name.trim()&&form.phone.trim()&&form.receipt;
+    return(
+        <form onSubmit={onSubmit}>
+            <div className="sh">
+                <div><div className="sh-title">Completar reserva</div><div className="sh-sub">Datos + comprobante</div></div>
+                <button type="button" className="btn btn-ghost" onClick={onBack}>← Volver</button>
+            </div>
+            <div className="res-sum">
+                <div className="rr"><span>Fecha</span><span>{date.fullDate}</span></div>
+                <div className="rr"><span>Modalidad</span><span style={{textTransform:'capitalize'}}>{type}</span></div>
+                <div className="rr"><span>Horarios</span><span>{slots.map(s=>s.time).join(', ')}</span></div>
+                <div className="rr-total"><span>Seña</span><span>{ars(total)}</span></div>
+            </div>
+            <div className="field">
+                <label>Nombre y apellido</label>
+                <input type="text" placeholder="Juan Pérez" required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} />
+            </div>
+            <div className="field">
+                <label>WhatsApp</label>
+                <input type="tel" placeholder="11 1234-5678" required value={form.phone} onChange={e=>setForm(f=>({...f,phone:e.target.value}))} />
+            </div>
+            <div className="pay-box">
+                <div className="pay-title">📲 Transferí al alias</div>
+                <div className="alias-box">
+                    <div className="alias-lbl">ALIAS MERCADO PAGO</div>
+                    <div className="alias-val">{CONFIG.ALIAS}</div>
+                </div>
+                <div style={{fontSize:13,color:'rgba(45,204,111,.8)',marginBottom:12}}>
+                    Monto exacto: <strong style={{color:'#fff'}}>{ars(total)}</strong>
+                </div>
+                <div style={{fontSize:11,fontWeight:800,color:'rgba(45,204,111,.75)',marginBottom:8,letterSpacing:'0.08em',textTransform:'uppercase'}}>
+                    Comprobante de transferencia
+                </div>
+                <label className={`upload-zone ${form.receipt?'ok':''}`}>
+                    {form.receipt
+                        ? <><div className="up-icon">✅</div><div className="up-text">Comprobante cargado</div><div className="up-sub">Tocá para cambiar</div></>
+                        : <><div className="up-icon">📎</div><div className="up-text">Subir comprobante</div><div className="up-sub">PNG, JPG · máx 5MB</div></>
+                    }
+                    <input type="file" accept="image/*" onChange={onUpload} style={{display:'none'}} />
+                </label>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={!ok}>Confirmar reserva ✓</button>
+        </form>
+    );
+}
+
+/* ─── SUCCESS ───────────── */
+function SuccessStep({res,onReset}){
+    return(
+        <div className="card">
+            <div className="success">
+                <span className="s-icon">🎾</span>
+                <div className="s-title">¡Reserva enviada!</div>
+                <div className="s-sub">Te avisamos por WhatsApp cuando esté confirmada.</div>
+                <div className="s-detail">
+                    <div className="s-row"><span>Nombre</span><span>{res.customer.name}</span></div>
+                    <div className="s-row"><span>Fecha</span><span>{res.date}</span></div>
+                    <div className="s-row"><span>Horarios</span><span>{res.slots.join(', ')}</span></div>
+                    <div className="s-row">
+                        <span>Seña</span>
+                        <span style={{fontWeight:900,color:'var(--accent)',fontSize:20,letterSpacing:'-0.05em'}}>{ars(res.totalAmount)}</span>
+                    </div>
+                </div>
+                <button className="btn btn-primary" onClick={onReset}>Hacer otra reserva</button>
+            </div>
+        </div>
+    );
+}
+
+/* ─── ADMIN VIEW ─────────── */
+function AdminView({reservations,onConfirm,onDel}){
+    const[img,setImg]=useState(null);
+    const pending=reservations.filter(r=>r.status==='pending');
+    const confirmed=reservations.filter(r=>r.status==='confirmed');
+    const wa=(res)=>{
+        const txt=`¡Hola ${res.customer.name}! 🎾 Tu turno para el ${res.date} a las ${res.slots.join(', ')} está confirmado. ¡Nos vemos en la cancha!`;
+        window.open(`https://wa.me/54${res.customer.phone.replace(/\D/g,'')}?text=${encodeURIComponent(txt)}`,'_blank');
+        onConfirm(res.id);
+    };
+    return(
+        <div>
+            <div className="stats">
+                <div className="sc"><div className="sc-lbl">Total</div><div className="sc-num">{reservations.length}</div></div>
+                <div className="sc" style={{borderColor:'var(--pending-border)',background:'var(--pending-bg)'}}>
+                    <div className="sc-lbl">Pendientes</div><div className="sc-num" style={{color:'#ffbb66'}}>{pending.length}</div>
+                </div>
+                <div className="sc" style={{borderColor:'var(--confirmed-border)',background:'var(--confirmed-bg)'}}>
+                    <div className="sc-lbl">Confirmadas</div><div className="sc-num" style={{color:'#66ffaa'}}>{confirmed.length}</div>
+                </div>
+            </div>
+            {reservations.length===0?(
+                <div className="empty"><span className="empty-icon">📋</span><div>No hay reservas todavía</div></div>
+            ):(
+                <div className="res-grid">
+                    {[...reservations].reverse().map((r,i)=>(
+                        <div key={r.id} className={`rc ${r.status}`} style={{animationDelay:`${i*0.05}s`}}>
+                            <div className="rc-hdr">
+                                <div><div className="rc-name">{r.customer.name}</div><div className="rc-phone">{r.customer.phone}</div></div>
+                                <span className={`spill ${r.status==='pending'?'sp-pend':'sp-conf'}`}>
+                                    {r.status==='pending'?'Pendiente':'Confirmada'}
+                                </span>
+                            </div>
+                            <div className="rc-info">
+                                <div className="ir"><span>Fecha</span><span>{r.date}</span></div>
+                                <div className="ir"><span>Modalidad</span><span style={{textTransform:'capitalize'}}>{r.type}</span></div>
+                                <div className="ir"><span>Horarios</span><span>{r.slots.join(', ')}</span></div>
+                                <div className="ir ir-total">
+                                    <span>Seña</span>
+                                    <span style={{color:'var(--accent)',fontWeight:900,fontSize:16,letterSpacing:'-0.04em'}}>{ars(r.totalAmount)}</span>
+                                </div>
+                            </div>
+                            <div className="rc-actions">
+                                <button className="btn btn-view" onClick={()=>setImg(r.receipt)}>🧾 Ver</button>
+                                {r.status==='pending'&&(
+                                    <button className="btn btn-wapp" onClick={()=>wa(r)}>✓ Confirmar</button>
+                                )}
+                                <button className="btn" onClick={()=>onDel(r.id)}
+                                    style={{background:'rgba(224,59,59,0.12)',color:'var(--red)',padding:'12px 14px',borderRadius:10,border:'none'}}>
+                                    🗑
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {img&&(
+                <div className="modal-ov" onClick={()=>setImg(null)}>
+                    <div className="modal-in" onClick={e=>e.stopPropagation()}>
+                        <button className="modal-x" onClick={()=>setImg(null)}>✕</button>
+                        <img src={img} alt="Comprobante" style={{width:'100%',borderRadius:12}} />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
